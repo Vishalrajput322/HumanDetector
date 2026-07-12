@@ -22,7 +22,7 @@ The first time you run the script, `ultralytics` will auto-download the
 small YOLOv8 model file (~6 MB) — this needs an internet connection once.
 
 ## 3. Configure the script
-Open `detect_humans.py` and edit this line near the top with the address
+Open `human_detector.py` and edit this line near the top with the address
 from your phone:
 ```python
 IP_WEBCAM_URL = "http://192.168.1.42:8080/video"
@@ -32,7 +32,7 @@ read directly. If it doesn't connect, try `/videofeed` instead.
 
 ## 4. Run it
 ```bash
-python detect_humans.py
+python human_detector.py
 ```
 A window pops up showing the live feed with a green box around every
 person, a live person-count, and FPS. Press **q** to quit.
