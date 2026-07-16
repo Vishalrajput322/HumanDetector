@@ -1,0 +1,412 @@
+Historical Data Management System (HDMS)
+
+Project Approach Document
+
+Technology Stack
+
+- Backend: Django + Django REST Framework (DRF)
+- Database: PostgreSQL with TimescaleDB Extension
+- Background Tasks: Celery + Redis
+- Data Processing: Pandas, PyArrow, psycopg (COPY)
+- Frontend: Django Templates (or a separate frontend in a later phase)
+- Deployment: Company's Local Server
+
+---
+
+1. Project Overview
+
+Objective
+
+The Historical Data Management System (HDMS) aims to replace manual access to historical market data stored as CSV files on the local server with a centralized, searchable, and scalable platform.
+
+Instead of browsing folders and loading large CSV files, employees will be able to search historical market data using filters such as Symbol, Timeframe, and Date Range, and download only the required data in CSV or Excel format.
+
+The system will serve as the organization's single source of truth for historical market data.
+
+---
+
+2. Current Challenges
+
+Currently, historical data is organized as folders containing CSV files.
+
+Example:
+
+NIFTY/
+│
+├── NIFTY.csv
+├── NIFTY-W1-23650-CE.csv
+├── NIFTY-W1-23650-PE.csv
+├── NIFTY-W2-23650-CE.csv
+└── ...
+
+This approach creates several operational problems:
+
+- Manual searching through folders
+- Very large CSV files
+- Slow file loading
+- Duplicate datasets
+- Difficult version management
+- No centralized search capability
+- No audit trail for uploads
+- Difficult to scale as data volume grows
+
+---
+
+3. Proposed Solution
+
+Develop a web-based Historical Data Management System using Django REST Framework.
+
+The application will:
+
+- Store historical market data in PostgreSQL/TimescaleDB
+- Allow employees to search data using filters
+- Download only required records
+- Maintain upload history
+- Validate imported datasets
+- Support future expansion (REST APIs, analytics, backtesting)
+
+---
+
+4. High-Level Architecture
+
+Employees
+     │
+     ▼
+Web Browser
+     │
+     ▼
+Django Web Application
+     │
+     ▼
+Django REST Framework APIs
+     │
+ ┌───────────────┬────────────────┐
+ │               │                │
+Authentication  Search API   Download API
+ │               │                │
+ └───────────────┴────────────────┘
+                 │
+        PostgreSQL + TimescaleDB
+                 │
+      ┌──────────┴──────────┐
+      │                     │
+ Historical Data      Option Chain
+      │                     │
+      └──────────┬──────────┘
+                 │
+            Upload Logs
+
+---
+
+5. Core Modules
+
+Module 1 – Authentication
+
+- Secure Login
+- Logout
+- Role-Based Access
+
+Roles:
+
+Admin
+
+- Upload data
+- Manage users
+- View logs
+
+Employee
+
+- Search data
+- Download data
+
+---
+
+Module 2 – Historical Data Import
+
+Responsibilities:
+
+- Upload CSV
+- Validate format
+- Detect duplicate records
+- Bulk import into database
+- Record upload history
+
+Large imports will use PostgreSQL COPY for maximum performance.
+
+---
+
+Module 3 – Historical Data Repository
+
+Store:
+
+- Index OHLC
+- Stock OHLC
+
+Supported Timeframes:
+
+- 1 Second
+- 1 Minute
+- 5 Minute
+- 15 Minute
+- 30 Minute
+- 1 Hour
+- Daily
+- Weekly
+- Monthly
+
+---
+
+Module 4 – Option Chain Repository
+
+Store option chain separately.
+
+Fields include:
+
+- Symbol
+- Expiry
+- Strike
+- Option Type (CE/PE)
+- Timestamp
+- OHLC
+- Volume
+- Open Interest
+- IV
+- Greeks (if available)
+
+---
+
+Module 5 – Search API
+
+Employees can filter using:
+
+- Market Type
+- Symbol
+- Timeframe
+- Date Range
+
+The API returns only the requested records.
+
+---
+
+Module 6 – Download Service
+
+Supported formats:
+
+- CSV
+- Excel
+
+Large export requests will be processed asynchronously using Celery.
+
+Workflow:
+
+Request → Queue → File Generation → Download Link
+
+---
+
+Module 7 – Upload History
+
+Track:
+
+- File Name
+- Uploaded By
+- Upload Date
+- Number of Rows
+- Status
+- Duplicate Records
+- Validation Errors
+
+---
+
+Module 8 – Data Validation
+
+Automatically validate:
+
+- Duplicate timestamps
+- Missing timestamps
+- Invalid OHLC values
+- Null values
+- Invalid date formats
+
+---
+
+Module 9 – User Management
+
+Admin Features:
+
+- Create users
+- Disable users
+- Reset passwords
+
+---
+
+6. Database Design
+
+historical_data
+
+Column
+id
+symbol
+timeframe
+datetime
+open
+high
+low
+close
+volume
+
+Composite Index:
+
+(symbol, timeframe, datetime)
+
+---
+
+option_chain
+
+Column
+id
+symbol
+expiry
+strike
+option_type
+datetime
+open
+high
+low
+close
+volume
+open_interest
+implied_volatility
+
+---
+
+upload_logs
+
+Column
+id
+filename
+uploaded_by
+upload_time
+rows_imported
+status
+checksum
+
+---
+
+7. REST API Endpoints
+
+Authentication
+
+- POST /api/login/
+- POST /api/logout/
+
+Historical Data
+
+- GET /api/historical-data/
+- GET /api/symbols/
+- GET /api/timeframes/
+
+Option Chain
+
+- GET /api/option-chain/
+
+Uploads
+
+- POST /api/upload/
+
+Downloads
+
+- POST /api/download/
+
+Administration
+
+- GET /api/upload-history/
+- GET /api/users/
+
+---
+
+8. Performance Strategy
+
+To ensure fast data retrieval:
+
+- PostgreSQL + TimescaleDB Hypertables
+- Composite indexing
+- Bulk CSV imports using COPY
+- Background export generation (Celery)
+- Database compression for older data
+- Query optimization based on symbol and timestamp
+
+These optimizations will allow employees to retrieve only the required subset of data instead of processing entire CSV files.
+
+---
+
+9. Security
+
+- User authentication
+- Role-based permissions
+- Audit logging
+- Upload authorization
+- Download history
+- Secure API access
+
+---
+
+10. Version 1 Scope (MVP)
+
+Included:
+
+- User authentication
+- Historical OHLC storage
+- Option chain storage
+- CSV upload
+- Data validation
+- Search and filtering
+- CSV download
+- Excel download
+- Upload history
+- User management
+
+Excluded:
+
+- Charts
+- Backtesting engine
+- Strategy execution
+- Live market data
+- Analytics dashboards
+
+---
+
+11. Future Enhancements
+
+Phase 2
+
+- Public/Internal REST APIs
+- Python SDK for direct data access
+- Automatic daily imports
+- Data preview
+- Download status dashboard
+
+Phase 3
+
+- Strategy management
+- Backtesting engine
+- Performance analytics
+- Interactive charts
+- Research workspace
+
+---
+
+12. Expected Benefits
+
+- Centralized historical data repository
+- Faster access to historical datasets
+- Elimination of manual CSV searching
+- Reduced duplicate data
+- Consistent data across teams
+- Scalable architecture for future growth
+- Foundation for quantitative research and backtesting
+
+---
+
+Conclusion
+
+The Historical Data Management System (HDMS) will modernize the organization's historical market data management by replacing file-based access with a centralized, database-driven platform. By leveraging Django REST Framework, PostgreSQL, and TimescaleDB, the system will provide secure, efficient, and scalable access to historical market data while establishing a strong foundation for future quantitative research and backtesting capabilities.
